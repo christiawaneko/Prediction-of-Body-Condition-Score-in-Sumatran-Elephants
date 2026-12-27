@@ -30,15 +30,7 @@ The interface shows the raw prediction and the nearest BCS value observed in the
 └── models/                 # Create this folder and place the weights here
 ```
 
-## Model weights
-
-The weights are too large for the repository and are provided as assets under [Releases](../../releases). Download all three files and place them in a folder named `models/`.
-
-| File | Model | Training configuration |
-|---|---|---|
-| `best.pt` | YOLOv8m elephant detector | Fine-tuned from `yolov8m.pt` |
-| `unet_model_skenario_2.h5` | U-Net | Scenario 2: learning rate 0.0001, dropout 0.3 |
-| `efficientnet_model_clean.keras` | EfficientNetV2-M, segmented inputs | Scenario 1: fine-tuning learning rate 0.001, dropout 0.2 |
+## 
 
 ## Installation
 
@@ -75,20 +67,6 @@ Each successful prediction also saves the original, cropped, mask, and segmented
 ```bash
 curl -F "image=@path/to/image.jpg" http://localhost:5001/predict
 ```
-
-In the JSON response, `bcs_raw` and `bcs_rounded` are on a ×10 scale. A value of 50 means BCS 5.0.
-
-The development server is intended for local use. Do not expose it to a public network.
-
-## Reported performance
-
-| Evaluation | Result |
-|---|---|
-| U-Net, test set | IoU 0.9742 (dataset-pooled) |
-| EfficientNetV2-M with segmented inputs, image-level split (450 test images) | MAE 0.1095, RMSE 0.1446, R² 0.9504 |
-| Subject-disjoint trials (test elephants not used in training, except the single BCS 3.0 and 7.0 individuals) | MAE 0.57–0.68, R² ≤ 0.11 |
-
-In the image-level split, all 32 elephants appear in both training and test data. The test images were cropped with ground-truth masks, whereas this application crops with YOLOv8m, so results from the application may differ from the values above.
 
 ## Limitations
 
