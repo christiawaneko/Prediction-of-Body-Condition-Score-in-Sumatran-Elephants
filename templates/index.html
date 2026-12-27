@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BCS Gajah Sumatera</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            accent: '#263c92',
+            'accent-light': '#eaedfa',
+            danger: '#dc2626',
+            warning: '#d97706',
+            'warning-light': '#fef3c7',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 0.8s linear infinite; }
+    .bcs-bar-active { background-color: #263c92; transform: scaleY(1.4); }
+    html, body { height: 100%; overflow: hidden; }
+    .panel { height: calc(100vh - 64px); overflow-y: auto; }
+  </style>
+</head>
+
+<body class="bg-gray-100 text-gray-800 h-screen flex flex-col">
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header class="flex items-center justify-between px-6 h-16 border-b border-gray-200 bg-white flex-shrink-0">
+    <div>
+      <h1 class="text-base font-semibold text-gray-900 leading-tight">BCS Gajah Sumatera</h1>
+      <p class="text-xs text-gray-400">Prediksi Body Condition Score Otomatis</p>
+    </div>
+    <div class="flex items-center gap-2 text-xs px-3 py-1.5 rounded-full border border-gray-200 bg-white">
+      {% if models_ready %}
+        <span class="w-2 h-2 rounded-full bg-accent animate-pulse"></span>
+        <span class="text-gray-600">Model Siap</span>
+      {% else %}
+        <span class="w-2 h-2 rounded-full bg-red-500"></span>
+        <span class="text-red-600">Model Tidak Tersedia</span>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- ── 2-Column Layout ────────────────────────────────────── -->
+  <div class="flex flex-1 overflow-hidden gap-0">
+
+    <!-- ══ KOLOM KIRI: Input ══════════════════════════════════ -->
+    <div class="panel w-[380px] flex-shrink-0 bg-white border-r border-gray-200 p-5 flex flex-col gap-4">
+
+      <!-- Upload Gambar -->
+      <div>
+        <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-2">Upload Gambar</p>
+        <div id="dropZone"
+             class="relative border-2 border-dashed border-gray-300 rounded-xl
+                    bg-white text-center py-8 px-4 cursor-pointer
+                    hover:border-accent hover:bg-accent-light transition-colors">
+          <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp"
+                 class="absolute inset-0 w-full opacity-0 cursor-pointer"/>
+          <p class="text-sm font-medium text-gray-700 mb-1">Seret & lepas gambar di sini</p>
+          <p class="text-xs text-gray-400">
+            atau klik untuk pilih file JPG / JPEG &nbsp;·&nbsp;
+            <span class="text-accent font-medium">Maks 20 MB</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Pratinjau Gambar -->
+      <div id="previewSection" class="hidden">
+        <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-2">Pratinjau</p>
+        <div class="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-3">
+          <img id="previewThumb" src="" alt="preview"
+               class="w-14 h-14 object-cover rounded-lg border border-gray-200 flex-shrink-0"/>
+          <div class="min-w-0">
+            <p id="previewName" class="font-medium text-gray-800 text-xs truncate">—</p>
+            <p id="previewSize" class="text-xs text-gray-400 mt-0.5">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error & Non-elephant Messages -->
+      <div id="errorBox" class="hidden flex items-start gap-2 bg-red-50 border border-red-200
+                                 rounded-xl px-4 py-3 text-red-700 text-xs">
+        <span>⚠️</span>
+        <span id="errorMsg"></span>
+      </div>
+
+      <div id="nonElephantBox" class="hidden">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+          <div class="flex items-start gap-2 mb-2">
+            <span>🐾</span>
+            <div>
+              <p class="font-medium text-amber-800 text-xs mb-0.5">Bukan Gambar Gajah</p>
+              <p class="text-amber-700 text-xs" id="nonElephantMsg">—</p>
+            </div>
+          </div>
+          <div id="nonElephantLabels" class="flex flex-wrap gap-1.5 mt-2"></div>
+          
+        </div>
+      </div>
+
+      <div id="notDetectedBox" class="hidden">
+        <div class="bg-gray-50 border border-gray-300 rounded-xl px-4 py-3 flex items-start gap-2">
+          <span>🔍</span>
+          <div>
+            <p class="font-medium text-gray-700 text-xs mb-0.5">Tidak Ada Objek Terdeteksi</p>
+            <p class="text-gray-500 text-xs">Pastikan gambar memuat gajah dengan jelas dan pencahayaan cukup.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spacer -->
+      <div class="flex-1"></div>
+
+      <!-- Tombol Prediksi -->
+      <button id="btnPredict" onclick="startPredict()"
+              class="hidden w-full py-3 bg-accent text-white font-medium rounded-xl
+                     hover:bg-[#1a2d6e] active:scale-[0.99] transition-all text-sm">
+        &nbsp; Prediksi Body Condition Score
+      </button>
+
+    </div><!-- /kolom kiri -->
+
+    <!-- ══ KOLOM KANAN: Hasil ══════════════════════════════════ -->
+    <div class="panel flex-1 bg-gray-50 p-5 flex flex-col gap-4">
+
+      <!-- Placeholder saat belum ada hasil -->
+      <div id="placeholder" class="flex-1 flex flex-col items-center justify-center text-center">
+        <div class="w-16 h-16 rounded-full bg-accent-light flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+        </div>
+        <p class="text-sm font-medium text-gray-500 mb-1">Analisis Body Condition Score</p>
+        <p class="text-xs text-gray-400">Upload gambar dan klik "Prediksi BCS"</p>
+      </div>
+
+      <!-- Loading -->
+      <div id="loading" class="hidden flex-1 flex flex-col items-center justify-center text-center">
+        <div class="spinner w-10 h-10 border-4 border-gray-200 border-t-accent rounded-full mx-auto mb-4"></div>
+        <p class="text-gray-700 font-medium text-sm mb-1">Menganalisis gambar...</p>
+        <p class="text-xs text-gray-400">YOLO → U-Net → EfficientNetV2-M</p>
+      </div>
+
+      <!-- Hasil Prediksi -->
+      <div id="results" class="hidden flex flex-col gap-4 h-full">
+
+        <!-- BCS Score + Skala (baris atas) -->
+        <div class="flex gap-4">
+          <!-- BCS Number -->
+          <div class="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between flex-1">
+            <div>
+              <h2 class="text-xs font-medium text-gray-500 mb-0.5">Body Condition Score</h2>
+              <p class="text-[10px] text-gray-400">Skala BCS Gajah Sumatera</p>
+            </div>
+            <div class="text-right">
+              <div class="flex items-baseline gap-1 justify-end">
+                <span id="bcsNumber" class="text-4xl font-bold text-accent leading-none">—</span>
+                <span class="text-gray-400 text-sm">BCS</span>
+              </div>
+              <p id="bcsLabel" class="text-[10px] text-gray-500 mt-0.5">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- BCS Bar -->
+        <div class="bg-white border border-gray-200 rounded-xl p-4">
+          <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-3">
+            Posisi pada Skala BCS
+          </p>
+          <div id="bcsBar" class="flex gap-1"></div>
+        </div>
+
+        <!-- Grid 4 Gambar -->
+        <div>
+          <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-2">
+            Hasil Analisis Visual
+          </p>
+          <div class="grid grid-cols-4 gap-3">
+            <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <img id="imgOriginal" src="" alt="Gambar Asli" class="w-full aspect-square object-cover"/>
+              <p class="text-[10px] text-gray-500 px-2 py-1.5 border-t border-gray-100">Gambar Asli</p>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <img id="imgCrop" src="" alt="Crop YOLO" class="w-full aspect-square object-cover"/>
+              <p class="text-[10px] text-gray-500 px-2 py-1.5 border-t border-gray-100">Zoom Individu Gajah</p>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <img id="imgMask" src="" alt="Mask U-Net" class="w-full aspect-square object-cover"/>
+              <p class="text-[10px] text-gray-500 px-2 py-1.5 border-t border-gray-100">Binary Mask</p>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <img id="imgMasked" src="" alt="Hasil Segmentasi" class="w-full aspect-square object-cover"/>
+              <p class="text-[10px] text-gray-500 px-2 py-1.5 border-t border-gray-100">Hasil Segmentasi</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waktu Inferensi -->
+        <div class="bg-white border border-gray-200 rounded-xl p-3 flex items-center justify-between">
+          <p class="text-xs text-gray-400 uppercase tracking-widest">Waktu Inferensi</p>
+          <p id="metaTime" class="text-base font-semibold text-gray-800">—</p>
+        </div>
+
+        <!-- Tombol Reset -->
+        <button onclick="resetAll()"
+                class="w-full py-2.5 border border-gray-300 text-gray-500 text-sm
+                       rounded-xl hover:border-gray-400 hover:text-gray-700 transition-colors">
+          &nbsp; Upload Gambar Baru
+        </button>
+
+      </div><!-- /results -->
+
+    </div><!-- /kolom kanan -->
+  </div><!-- /2-col -->
+
+<script>
+  const VALID_BCS = [3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0];
+  const BCS_DESC  = { 3.0:'Kurus', 3.5:'Kurus', 4.0:'Kurus', 4.5:'Kurus', 5.0:'Normal', 5.5:'Normal', 6.0:'Normal', 6.5:'Gemuk', 7.0:'Gemuk' };
+  let selectedFile = null;
+
+  const dropZone  = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-accent','bg-accent-light'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-accent','bg-accent-light'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('border-accent','bg-accent-light'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  function handleFile(file) {
+    const allowed = ['image/jpeg','image/png','image/webp'];
+    if (!allowed.includes(file.type)) { showError('Format tidak didukung. Gunakan JPG, PNG, atau WEBP.'); return; }
+    if (file.size > 20 * 1024 * 1024) { showError('Ukuran file terlalu besar. Maksimal 20 MB.'); return; }
+    selectedFile = file;
+    hideAll();
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('previewThumb').src = e.target.result;
+      document.getElementById('previewName').textContent = file.name;
+      document.getElementById('previewSize').textContent = formatSize(file.size);
+      show('previewSection'); show('btnPredict');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function startPredict() {
+    if (!selectedFile) return;
+    document.getElementById('btnPredict').disabled = true;
+    hide('placeholder'); show('loading');
+    hideAll(['loading','previewSection','btnPredict']);
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+    fetch('/predict', { method: 'POST', body: formData })
+      .then(r => r.json())
+      .then(data => {
+        hide('loading'); document.getElementById('btnPredict').disabled = false;
+        if (!data.success) { show('placeholder'); handleError(data); return; }
+        renderResults(data);
+      })
+      .catch(() => {
+        hide('loading'); document.getElementById('btnPredict').disabled = false;
+        show('placeholder'); showError('Gagal terhubung ke server. Pastikan Flask sudah berjalan.');
+      });
+  }
+
+  function handleError(data) {
+    const type = data.type || 'error';
+    if (type === 'non_elephant') {
+      document.getElementById('nonElephantMsg').textContent = data.error;
+      const labelsEl = document.getElementById('nonElephantLabels');
+      labelsEl.innerHTML = '';
+      (data.detected_labels || []).forEach(label => {
+        const badge = document.createElement('span');
+        badge.className = 'px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-medium rounded-full border border-amber-200';
+        badge.textContent = label; labelsEl.appendChild(badge);
+      });
+      show('nonElephantBox');
+    } else if (type === 'not_detected') {
+      show('notDetectedBox');
+    } else {
+      showError(data.error || 'Terjadi kesalahan saat prediksi.');
+    }
+  }
+
+  function renderResults(data) {
+    document.getElementById('imgOriginal').src = 'data:image/jpeg;base64,' + data.img_original;
+    document.getElementById('imgCrop').src     = 'data:image/jpeg;base64,' + data.img_crop;
+    document.getElementById('imgMask').src     = 'data:image/jpeg;base64,' + data.img_mask;
+    document.getElementById('imgMasked').src   = 'data:image/jpeg;base64,' + data.img_masked;
+    document.getElementById('metaTime').textContent = data.timing.total.toFixed(2) + ' Detik';
+    const bcs = data.bcs_rounded / 10;
+    document.getElementById('bcsNumber').textContent = bcs.toFixed(1);
+    document.getElementById('bcsLabel').textContent  = 'Raw: ' + (data.bcs_raw / 10).toFixed(2) + ' → ' + (BCS_DESC[bcs] || '');
+    const bar = document.getElementById('bcsBar');
+    bar.innerHTML = '';
+    VALID_BCS.forEach(v => {
+      const wrap = document.createElement('div'); wrap.className = 'flex-1 text-center';
+      const seg = document.createElement('div');
+      seg.className = 'h-2.5 rounded transition-all duration-300 mb-2 ' + (v === bcs ? 'bcs-bar-active' : 'bg-gray-200');
+      const label = document.createElement('div');
+      label.className = 'text-xs ' + (v === bcs ? 'text-accent font-medium' : 'text-gray-400');
+      label.textContent = v.toFixed(1);
+      wrap.appendChild(seg); wrap.appendChild(label); bar.appendChild(wrap);
+    });
+    hide('placeholder'); show('results');
+  }
+
+  function resetAll() {
+    selectedFile = null; fileInput.value = '';
+    hideAll(); hide('results'); show('placeholder');
+  }
+
+  function show(id) { document.getElementById(id).classList.remove('hidden'); }
+  function hide(id) { document.getElementById(id).classList.add('hidden'); }
+  function hideAll(keep = []) {
+    ['results','errorBox','nonElephantBox','notDetectedBox','previewSection','btnPredict']
+      .filter(id => !keep.includes(id)).forEach(hide);
+  }
+  function showError(msg) { document.getElementById('errorMsg').textContent = msg; show('errorBox'); }
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+</script>
+</body>
+</html>
