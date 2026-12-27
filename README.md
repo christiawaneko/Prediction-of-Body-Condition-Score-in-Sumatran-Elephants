@@ -1,9 +1,9 @@
-# Sumatran Elephant Body Condition Score (BCS) Prediction
+# Prediction of Body Condition Score in Sumatran Elephants Using Drone Photogrammetry Images and Deep Learning
 
 Web application prototype and trained model weights for the manuscript:
 
 > **Prediction of Body Condition Score in Sumatran Elephants Using Drone Photogrammetry Images and Deep Learning**
-> Submitted to *Journal of Natural Resources and Environmental Management* (JPSL), manuscript ID 286.
+> Submitted to *Journal of Natural Resources and Environmental Management* (JPSL)
 
 The application takes a drone image of an elephant and returns a predicted BCS together with the cropped image, the segmentation mask, and the segmented image.
 
